@@ -73,10 +73,19 @@
       gap: 8px;
       margin-bottom: 24px;
     }
-    .type-buttons a {
+    .type-buttons a,
+    .type-buttons .current-type {
       text-align: center;
       min-width: 120px;
       font-size: 0.85rem;
+    }
+    /* The current type: drawn pressed-in and not clickable */
+    .type-buttons .current-type {
+      cursor: default;
+      font-weight: bold;
+      border-width: 3px !important;
+      box-shadow: none;
+      transform: translateY(2px);
     }
     .btn-new        { background: #d4edda !important; color: #155724 !important; border-color: #b8ddc5 !important; }
     .btn-lesson     { background: #cce5ff !important; color: #004085 !important; border-color: #b8d8ff !important; }
@@ -84,14 +93,6 @@
     .btn-quiz       { background: #e2d9f3 !important; color: #4a235a !important; border-color: #d0c3ea !important; }
     .btn-assessment { background: #fde8d8 !important; color: #7d2a00 !important; border-color: #f8c8a8 !important; }
     .btn-completed  { background: #d6d8db !important; color: #383d41 !important; border-color: #c0c3c6 !important; }
-
-    .current-type-indicator {
-      font-size: 0.78rem;
-      color: #888;
-      text-align: center;
-      width: 100%;
-      line-height: 1.4;
-    }
 
     /* Delete / back section */
     .bottom-actions {
@@ -128,21 +129,15 @@
       <div class="type-section">
         <h4>Change Assignment Type:</h4>
         <div class="type-buttons">
-          <a href="{% url 'lesson_assignment' assignment.id %}"
-             class="paper-btn btn-lesson {% if assignment.assignment_type == 'Lesson' %}active{% endif %}">
-            Lesson
-          </a>
-          <a href="{% url 'activity_assignment' assignment.id %}"
-             class="paper-btn btn-activity">Activity</a>
-          <a href="{% url 'quiz_assignment' assignment.id %}"
-             class="paper-btn btn-quiz">Quiz</a>
-          <a href="{% url 'assessment_assignment' assignment.id %}"
-             class="paper-btn btn-assessment">Assessment</a>
-          <a href="{% url 'completed_assignment' assignment.id %}"
-             class="paper-btn btn-completed">Completed</a>
-          <span class="current-type-indicator">
-            Current type: <strong>{{ assignment.assignment_type }}</strong>
-          </span>
+          {% for t in types %}
+            {% if t == assignment.assignment_type %}
+              <span class="paper-btn btn-{{ t|lower }} current-type" aria-current="true"
+                    title="This is the current type">&#10003; {{ t }}</span>
+            {% else %}
+              <a href="{% url t|lower|add:'_assignment' assignment.id %}"
+                 class="paper-btn btn-{{ t|lower }}">{{ t }}</a>
+            {% endif %}
+          {% endfor %}
         </div>
       </div>
 

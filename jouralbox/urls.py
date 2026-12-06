@@ -16,7 +16,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from authentication.views import home, animation, index, register, logout_view
-from profilejournal.views import JournalPageView, AddAssignmentView, AssignmentDetailView, LessonAssignmentView, ActivityAssignmentView, QuizAssignmentView, AssessmentAssignmentView, CompletedAssignmentView, DeleteAssignmentView, AddReflectionView, DeleteReflectionView
+from profilejournal.views import JournalPageView, AddAssignmentView, AssignmentDetailView, NewAssignmentView, LessonAssignmentView, ActivityAssignmentView, QuizAssignmentView, AssessmentAssignmentView, CompletedAssignmentView, DeleteAssignmentView, AddReflectionView, DeleteReflectionView
 from blog import views
 from django.conf.urls import url
 from django.views.static import serve 
@@ -35,6 +35,7 @@ urlpatterns = [
     path('add_assignment/', AddAssignmentView.as_view(), name='add_assignment'),
     path('add_reflection/', AddReflectionView.as_view(), name='add_reflection'),
     path('assignment_detail/<int:assignment_id>/', AssignmentDetailView.as_view(), name='assignment_detail'),
+    path('new_assignment/<int:assignment_id>/', NewAssignmentView.as_view(), name='new_assignment'),
     path('lesson_assignment/<int:assignment_id>/', LessonAssignmentView.as_view(), name='lesson_assignment'),
     path('activity_assignment/<int:assignment_id>/', ActivityAssignmentView.as_view(), name='activity_assignment'),
     path('quiz_assignment/<int:assignment_id>/', QuizAssignmentView.as_view(), name='quiz_assignment'),

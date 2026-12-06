@@ -75,9 +75,67 @@
         background: linear-gradient(135deg, #87CEEB, #F5FFFA);
         transition: 0.5s;
     }
-    .card:hover .card-image{
+    .card:hover .card-image,
+    .card.show-info .card-image {
       bottom: -30%;
     }
+    .card.show-info .card-image { pointer-events: none; }
+
+    /* Slideshow controls */
+    .carousel:focus-visible { outline: 3px dashed #17a2b8; outline-offset: 4px; }
+    .carousel-controls {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 16px;
+        margin: 20px auto 4px;
+    }
+    .carousel-controls[hidden], .carousel-hint[hidden] { display: none; }
+    .carousel-arrow {
+        font-size: 1.4rem;
+        padding: 4px 18px;
+        margin: 0;
+    }
+    .carousel-dots { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .carousel-dot {
+        width: 14px;
+        height: 14px;
+        padding: 0;
+        border-radius: 50%;
+        border: 2px solid #333;
+        background: transparent;
+        cursor: pointer;
+    }
+    .carousel-dot.active { background: #333; }
+    .carousel-dot:focus-visible { outline: 2px solid #17a2b8; outline-offset: 2px; }
+    .carousel-hint {
+        text-align: center;
+        color: #777;
+        font-size: 0.85rem;
+        margin: 6px 16px 40px;
+    }
+
+    /* Shown if the slideshow library can't load: a plain horizontal scroll of cards */
+    .carousel.carousel-fallback {
+        height: auto;
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 24px;
+        padding: 70px 16px 20px;
+        justify-content: flex-start;
+    }
+    /* Materialize's CSS hides slides until its JS positions them; undo that here */
+    .carousel.carousel-fallback .carousel-item {
+        flex: 0 0 auto;
+        position: relative;
+        visibility: visible;
+        opacity: 1;
+        transform: none;
+        margin-top: 0;
+    }
+
+    .blog-empty { text-align: center; padding: 60px 16px; }
     img {
         height: 470px;
         width: 330px;
@@ -168,10 +226,11 @@
     </div>
 </div>
 
- <div class="container-fluid my-container"> 
-     <div class="row flex-center carousel">
+ {% if results %}
+ <div class="container-fluid my-container">
+     <div class="row flex-center carousel" id="blog-carousel" aria-roledescription="carousel" aria-label="Blog posts">
         {% for post in results %}
-        <div class="card carousel-item card_container card-box">
+        <div class="card carousel-item card_container card-box" aria-label="Post {{ forloop.counter }} of {{ results|length }}">
          
        
        
@@ -214,23 +273,107 @@
 
                 </div>
         {% endfor %}
-
-        
-            
-            <div class="swiper-pagination"></div>
         </div>
-    </div>   
-    
+    </div>
 
-</div><!--Carousel Container-->
+<!-- Slideshow controls -->
+<div class="carousel-controls" id="carousel-controls" hidden>
+    <button type="button" class="paper-btn carousel-arrow" id="carousel-prev" aria-label="Previous post">&#8592;</button>
+    <div class="carousel-dots" role="tablist">
+        {% for post in results %}
+        <button type="button" class="carousel-dot" data-index="{{ forloop.counter0 }}"
+                aria-label="Go to post {{ forloop.counter }}: {{ post.title }}"></button>
+        {% endfor %}
+    </div>
+    <button type="button" class="paper-btn carousel-arrow" id="carousel-next" aria-label="Next post">&#8594;</button>
+</div>
+<p class="carousel-hint" id="carousel-hint" hidden>Hover over a post (or tap it) to see details. Drag, swipe, or use the arrows to browse.</p>
+
+{% else %}
+<div class="container blog-empty">
+    <h4>No posts yet</h4>
+    {% if user.is_authenticated %}
+        <p>Be the first to share how your journaling is going.</p>
+        <a href="{% url 'create_post' %}" class="paper-btn btn-secondary">Create a Post</a>
+    {% else %}
+        <p>Check back soon, or sign up to write the first one.</p>
+        <a href="{% url 'register' %}" class="paper-btn btn-secondary">Sign Up</a>
+    {% endif %}
+</div>
+{% endif %}
 
 <script src="https://code.jquery.com/jquery-3.4.1.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
 
-<script>    
-    $(document).ready(function(){
-    $('.carousel').carousel();
-  });
+<script>
+(function () {
+    var el = document.getElementById('blog-carousel');
+    if (!el) return;  // no posts
+
+    // If Materialize failed to load, show the posts as a plain scrollable row instead of crashing.
+    if (typeof M === 'undefined' || !M.Carousel) {
+        el.classList.add('carousel-fallback');
+        return;
+    }
+
+    var dots = Array.prototype.slice.call(document.querySelectorAll('.carousel-dot'));
+    var items = Array.prototype.slice.call(el.querySelectorAll('.carousel-item'));
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function markActive(index) {
+        dots.forEach(function (d, i) {
+            d.classList.toggle('active', i === index);
+            d.setAttribute('aria-selected', i === index ? 'true' : 'false');
+        });
+        items.forEach(function (it) { it.classList.remove('show-info'); });
+    }
+
+    var carousel = M.Carousel.init(el, {
+        numVisible: 5,
+        onCycleTo: function (item) { markActive(items.indexOf(item)); }
+    });
+    markActive(0);
+    document.getElementById('carousel-controls').hidden = false;
+    document.getElementById('carousel-hint').hidden = false;
+
+    document.getElementById('carousel-prev').addEventListener('click', function () { carousel.prev(); });
+    document.getElementById('carousel-next').addEventListener('click', function () { carousel.next(); });
+    dots.forEach(function (d) {
+        d.addEventListener('click', function () { carousel.set(Number(d.dataset.index)); });
+    });
+
+    // Keyboard: left/right arrows when the slideshow area has focus.
+    el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') { carousel.prev(); e.preventDefault(); }
+        if (e.key === 'ArrowRight') { carousel.next(); e.preventDefault(); }
+    });
+
+    // Touch screens have no hover: tapping the front card (not its buttons) flips the image away.
+    items.forEach(function (it) {
+        it.addEventListener('click', function (e) {
+            if (it.classList.contains('active') && !e.target.closest('a')) {
+                it.classList.toggle('show-info');
+            }
+        });
+    });
+
+    // Autoplay every 6s; pause while the pointer or keyboard focus is on the slideshow,
+    // stop once a card is flipped open, and skip it entirely for reduced-motion users.
+    if (!reduceMotion && items.length > 1) {
+        var paused = false;
+        var area = [el, document.getElementById('carousel-controls')];
+        area.forEach(function (a) {
+            a.addEventListener('mouseenter', function () { paused = true; });
+            a.addEventListener('mouseleave', function () { paused = false; });
+            a.addEventListener('focusin', function () { paused = true; });
+            a.addEventListener('focusout', function () { paused = false; });
+        });
+        setInterval(function () {
+            if (!paused && !document.hidden && !el.querySelector('.show-info')) carousel.next();
+        }, 6000);
+    }
+})();
 </script>
 
 {% endblock %}

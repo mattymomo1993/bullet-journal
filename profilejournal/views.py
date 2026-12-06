@@ -1,4 +1,4 @@
-from django.shortcuts import render, reverse, HttpResponseRedirect, redirect
+from django.shortcuts import render, reverse, HttpResponseRedirect, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import View
@@ -55,56 +55,58 @@ class AddReflectionView(LoginRequiredMixin, View):
         return HttpResponseRedirect(reverse('journal'))
 
 
+def get_own_assignment(request, assignment_id):
+    """Fetch an assignment owned by the current user, or 404."""
+    return get_object_or_404(Assignments, id=assignment_id, user_created=request.user)
+
+
 class AssignmentDetailView(LoginRequiredMixin, View):
     def get(self, request, assignment_id):
-        assignment = Assignments.objects.get(id=assignment_id)
-        return render(request, 'assignment_detail.html', {'assignment': assignment})
+        assignment = get_own_assignment(request, assignment_id)
+        return render(request, 'assignment_detail.html', {
+            'assignment': assignment,
+            'types': [t for t, _ in Assignments.TYPE],
+        })
 
 
-class LessonAssignmentView(LoginRequiredMixin, View):
+class SetAssignmentTypeView(LoginRequiredMixin, View):
+    """Change an assignment's type. The subclasses below fix which type."""
+    assignment_type = None
+
     def get(self, request, assignment_id):
-        assignment = Assignments.objects.get(id=assignment_id)
-        assignment.assignment_type = 'Lesson'
+        assignment = get_own_assignment(request, assignment_id)
+        assignment.assignment_type = self.assignment_type
         assignment.save()
-        return redirect(f'/assignment_detail/{assignment_id}')
+        return redirect('assignment_detail', assignment_id=assignment_id)
 
 
-class ActivityAssignmentView(LoginRequiredMixin, View):
-    def get(self, request, assignment_id):
-        assignment = Assignments.objects.get(id=assignment_id)
-        assignment.assignment_type = 'Activity'
-        assignment.save()
-        return redirect(f'/assignment_detail/{assignment_id}')
+class NewAssignmentView(SetAssignmentTypeView):
+    assignment_type = 'New'
 
 
-class QuizAssignmentView(LoginRequiredMixin, View):
-    def get(self, request, assignment_id):
-        assignment = Assignments.objects.get(id=assignment_id)
-        assignment.assignment_type = 'Quiz'
-        assignment.save()
-        return redirect(f'/assignment_detail/{assignment_id}')
+class LessonAssignmentView(SetAssignmentTypeView):
+    assignment_type = 'Lesson'
 
 
-class AssessmentAssignmentView(LoginRequiredMixin, View):
-    def get(self, request, assignment_id):
-        assignment = Assignments.objects.get(id=assignment_id)
-        assignment.assignment_type = 'Assessment'
-        assignment.save()
-        return redirect(f'/assignment_detail/{assignment_id}')
+class ActivityAssignmentView(SetAssignmentTypeView):
+    assignment_type = 'Activity'
 
 
-class CompletedAssignmentView(LoginRequiredMixin, View):
-    def get(self, request, assignment_id):
-        assignment = Assignments.objects.get(id=assignment_id)
-        assignment.assignment_type = 'Completed'
-        assignment.save()
-        return redirect(f'/assignment_detail/{assignment_id}')
+class QuizAssignmentView(SetAssignmentTypeView):
+    assignment_type = 'Quiz'
+
+
+class AssessmentAssignmentView(SetAssignmentTypeView):
+    assignment_type = 'Assessment'
+
+
+class CompletedAssignmentView(SetAssignmentTypeView):
+    assignment_type = 'Completed'
 
 
 class DeleteAssignmentView(LoginRequiredMixin, View):
     def get(self, request, assignment_id):
-        assignment = Assignments.objects.get(id=assignment_id)
-        assignment.delete()
+        get_own_assignment(request, assignment_id).delete()
         return HttpResponseRedirect(reverse('journal'))
 
 
