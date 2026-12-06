@@ -141,5 +141,5 @@ STATICFILES_DIRS = (
 
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-LOGIN_URL = '/authentication/login/'
+LOGIN_URL = '/login/'
 AUTH_USER_MODEL = "journaluser.BulletJournalUser"
