@@ -1,0 +1,61 @@
+{% extends 'journal/base.html' %}
+{% block title %}Index{% endblock %}
+
+{% block style %}
+  .contents { list-style: none; padding: 0; margin: 0; max-width: 640px; }
+  .contents li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 1.3rem; text-indent: 0; }
+  .contents li::before { content: none; }
+  .contents li .leader { flex: 1; border-bottom: 2px dotted var(--ink-faint); transform: translateY(-5px); }
+  .contents a { color: var(--ink); text-decoration: none; background: none; }
+  .contents a:hover { color: var(--accent); }
+  .contents .count { color: var(--ink-soft); font-size: 1.05rem; }
+  .contents .sub-item { padding-left: 22px; font-size: 1.15rem; }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; margin: 4px 0 24px; }
+  .stat { border: 2px solid var(--ink); padding: 8px 16px; min-width: 140px;
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+  .stat b { display: block; font-size: 2rem; font-family: var(--script); line-height: 1; }
+  .stat.attention { border-color: var(--accent); color: var(--accent); }
+  .stat.attention b { color: var(--accent); }
+  .how { max-width: 640px; margin-top: 30px; }
+  .how ol { padding-left: 22px; }
+  .how li { margin: 4px 0; font-size: 1.1rem; }
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div><h1>Index</h1><div class="sub">Everything in your journal, in one place.</div></div>
+  <a class="btn-ink" href="{% url 'journal' %}">Open today &rarr;</a>
+</div>
+
+<div class="stats">
+  <a class="stat" href="{% url 'journal' %}" style="text-decoration:none;color:inherit"><b>{{ open_tasks }}</b>open task{{ open_tasks|pluralize }}</a>
+  {% if needs_migration %}
+  <a class="stat attention" href="{% url 'journal' %}" style="text-decoration:none"><b>{{ needs_migration }}</b>waiting to be migrated</a>
+  {% endif %}
+</div>
+
+<ul class="contents">
+  <li><a href="{% url 'future_log' %}">Future Log</a><span class="leader"></span><span class="count">next 6 months</span></li>
+  <li><span>Monthly Logs</span><span class="leader"></span></li>
+  {% for m in months %}
+    <li class="sub-item"><a href="{% url 'monthly_log' m.year m.month %}">{{ m|date:'F Y' }}</a><span class="leader"></span>
+      <a class="count" href="{% url 'trackers' m.year m.month %}">trackers</a></li>
+  {% endfor %}
+  <li><a href="{% url 'journal' %}">Daily Log</a><span class="leader"></span><span class="count">{{ today|date:'D j M' }}</span></li>
+  <li><span>Collections</span><span class="leader"></span></li>
+  <li class="sub-item"><a href="{% url 'assignments' %}">Assignments</a><span class="leader"></span><span class="count">{{ assignment_count }}</span></li>
+  <li class="sub-item"><a href="{% url 'reflections' %}">Reflections</a><span class="leader"></span><span class="count">{{ reflection_count }}</span></li>
+  <li class="sub-item"><a href="{% url 'this_trackers' %}">Habit tracker</a><span class="leader"></span><span class="count">{{ this_month|date:'F' }}</span></li>
+</ul>
+
+<section class="how" aria-labelledby="how-title">
+  <h2 class="section-title" id="how-title">How this journal works</h2>
+  <ol>
+    <li><b>Rapid log</b> on today's page: short lines, each marked &bull; task, &#9675; event or &ndash; note.</li>
+    <li><b>Tick off</b> tasks as you go — click the &bull; and it becomes &times;.</li>
+    <li><b>Migrate</b> each morning: unfinished tasks wait for you to move them (&gt;), schedule them (&lt;) or strike them out.</li>
+    <li><b>Plan ahead</b> in the Monthly and Future Logs, and keep longer lists in Collections.</li>
+    <li><b>Reflect</b> morning and evening, tape in photos, sketch, and track habits.</li>
+  </ol>
+</section>
+{% endblock %}

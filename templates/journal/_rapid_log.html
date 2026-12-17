@@ -1,0 +1,25 @@
+{% comment %}
+Rapid-log input. Pass either `log_date` (a date) or `log_month` (1st of a month).
+Optional: `autofocus`, `field_id` (unique per page), `placeholder`, `compact`.
+{% endcomment %}
+<form class="rapid-log" method="post" action="{% url 'bullet_add' %}" data-keep-scroll>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% if log_date %}<input type="hidden" name="log_date" value="{{ log_date|date:'Y-m-d' }}">{% endif %}
+  {% if log_month %}<input type="hidden" name="log_month" value="{{ log_month|date:'Y-m' }}">{% endif %}
+  <div class="row-input">
+    <fieldset class="kind-picker" aria-label="Kind of entry" style="border:none;padding:0;margin:0;display:flex">
+      <label title="Task"><input type="radio" name="kind" value="task" checked><span>&bull;</span></label>
+      <label title="Event"><input type="radio" name="kind" value="event"><span>&#9675;</span></label>
+      <label title="Note"><input type="radio" name="kind" value="note"><span>&ndash;</span></label>
+    </fieldset>
+    <label for="{{ field_id|default:'rapid' }}" class="sr-only" style="position:absolute;left:-9999px">New entry</label>
+    <input type="text" name="text" id="{{ field_id|default:'rapid' }}" maxlength="300" autocomplete="off"
+           placeholder="{{ placeholder|default:'Add a task, event or note… then press Enter' }}"
+           {% if autofocus %}autofocus{% endif %} required>
+    <button type="submit" class="btn-ink">Add</button>
+  </div>
+  {% if not compact %}
+  <p class="hint">Shortcuts: start with <b>-</b> for a note, <b>o</b> for an event, <b>*</b> for priority, <b>!</b> for an idea.</p>
+  {% endif %}
+</form>

@@ -1,0 +1,30 @@
+{% extends 'journal/base.html' %}
+{% block title %}{{ heading }}{% endblock %}
+
+{% block style %}
+  .journal-form { max-width: 620px; }
+  .journal-form p { margin: 0 0 16px; }
+  .journal-form label { display: block; font-size: 1.1rem; margin-bottom: 4px; }
+  .journal-form input[type="text"], .journal-form textarea {
+    width: 100%; background: transparent; color: var(--ink); font-family: var(--hand); font-size: 1.15rem; }
+  .journal-form textarea { line-height: 1.6; background-image: linear-gradient(transparent calc(1.6em - 1px), var(--rule) 1px);
+    background-size: 100% 1.6em; }
+  .journal-form ul { list-style: none; padding: 0; margin: 0; display: flex; gap: 18px; }
+  .journal-form ul li { text-indent: 0; } .journal-form ul li::before { content: none; }
+  .journal-form ul label { display: inline-flex; gap: 6px; align-items: center; }
+  .journal-form .helptext { display: block; color: var(--ink-faint); font-size: .9rem; }
+  .journal-form .errorlist { color: var(--accent); }
+  .form-actions { display: flex; gap: 10px; }
+{% endblock %}
+
+{% block content %}
+<div class="page-head"><div><h1>{{ heading }}</h1>{% if intro %}<div class="sub">{{ intro }}</div>{% endif %}</div></div>
+<form method="post" class="journal-form">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <div class="form-actions">
+    <button type="submit" class="btn-ink" style="border-color:var(--accent);color:var(--accent)">{{ submit|default:'Save' }}</button>
+    <a href="{{ back }}" class="btn-ink">Cancel</a>
+  </div>
+</form>
+{% endblock %}

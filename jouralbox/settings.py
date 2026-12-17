@@ -20,13 +20,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/3.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'y_&0%q=+(zfph^-m1o-=1w0pw9qq)$+sw$$=ien!r3%z^2n38x'
+# Settings that differ between your computer and a live server come from environment variables.
+#   On your computer:  DJANGO_DEBUG=1 python manage.py runserver
+#   On a live server:  set DJANGO_SECRET_KEY (a new random value) and DJANGO_ALLOWED_HOSTS.
+# SECURITY WARNING: the fallback key below is public (it is in the git history); never use it live.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'y_&0%q=+(zfph^-m1o-=1w0pw9qq)$+sw$$=ien!r3%z^2n38x')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Debug pages show settings and data, so they are off unless you ask for them.
+DEBUG = os.environ.get('DJANGO_DEBUG', '').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = ['bullet-journal-capstone-2021.herokuapp.com', '127.0.0.1', 'localhost', '*']
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get(
+    'DJANGO_ALLOWED_HOSTS', 'bullet-journal-capstone-2021.herokuapp.com,127.0.0.1,localhost').split(',') if h.strip()]
 
 
 # Application definition
@@ -51,6 +55,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'profilejournal.middleware.UserTimezoneMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -143,3 +148,7 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 LOGIN_URL = '/login/'
 AUTH_USER_MODEL = "journaluser.BulletJournalUser"
+# Private journal uploads (photos, drawings). Not served directly; see profilejournal.views.ImageFileView.
+PRIVATE_MEDIA_ROOT = os.path.join(BASE_DIR, 'private_media')
+DATA_UPLOAD_MAX_MEMORY_SIZE = 16 * 1024 * 1024   # a 10 MB drawing is ~13.4 MB as a base64 data URL
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024

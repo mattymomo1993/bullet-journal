@@ -1,0 +1,34 @@
+{% extends 'journal/base.html' %}
+{% block title %}Reflections{% endblock %}
+
+{% block style %}
+  .entry { border-bottom: 1px dashed var(--rule); padding: 10px 0 14px; max-width: 720px; position: relative; }
+  .entry .when { color: var(--ink-faint); font-size: .95rem; }
+  .entry .when a { color: inherit; }
+  .entry h3 { margin: 2px 0 4px; font-size: 1.35rem; }
+  .entry p { margin: 0; white-space: pre-line; font-size: 1.15rem; }
+  .entry form { position: absolute; top: 10px; right: 0; margin: 0; }
+  .entry form button { margin: 0; padding: 0 10px; font-size: .9rem; background: transparent; color: var(--ink-faint); border-color: var(--rule); }
+  .entry form button:hover { color: var(--accent); border-color: var(--accent); transform: none; }
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div><h1>Reflections</h1><div class="sub">Collection · morning intentions and evening look-backs</div></div>
+  <a class="btn-ink" href="{% url 'add_reflection' %}">+ Write a reflection</a>
+</div>
+{% for r in reflections %}
+  <article class="entry">
+    <div class="when">{% if r.name_post %}&#127749; Morning{% else %}&#127769; Evening{% endif %} ·
+      <a href="{% url 'daily_log' r.submission_time.year r.submission_time.month r.submission_time.day %}">{{ r.submission_time|date:'l j F Y' }}</a></div>
+    {% if r.title %}<h3>{{ r.title }}</h3>{% endif %}
+    <p>{{ r.content|default:'' }}</p>
+    <form method="post" action="{% url 'delete_reflection' r.id %}" onsubmit="return confirm('Delete this reflection?')">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" aria-label="Delete reflection from {{ r.submission_time|date:'j F' }}">Delete</button>
+    </form>
+  </article>
+{% empty %}
+  <p class="empty">No reflections yet. Ryder Carroll suggests a minute each morning to set intentions, and each evening to look back.</p>
+{% endfor %}
+{% endblock %}

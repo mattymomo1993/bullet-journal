@@ -1,0 +1,69 @@
+{% extends 'journal/base.html' %}
+{% block title %}Assignments{% endblock %}
+
+{% block style %}
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; align-items: center; }
+  .filters .label { color: var(--ink-faint); margin-right: 4px; }
+  .chip { margin: 0; padding: 1px 12px; font-size: .95rem; background: transparent; color: var(--ink); border: 2px solid var(--rule); box-shadow: none; }
+  .chip:hover { transform: none; border-color: var(--ink-soft); }
+  .chip[aria-pressed="true"] { border-color: var(--ink); background: var(--tab); }
+  .assignment-list { list-style: none; padding: 0; margin: 0; }
+  .assignment-list li { display: grid; grid-template-columns: 28px 1fr auto; gap: 6px; align-items: baseline;
+    padding: 8px 0; border-bottom: 1px dashed var(--rule); text-indent: 0; }
+  .assignment-list li::before { content: none; }
+  .assignment-list .glyph { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: bold; text-align: center; }
+  .assignment-list .title { font-size: 1.25rem; color: var(--ink); text-decoration: none; background: none; }
+  .assignment-list .title:hover { color: var(--accent); }
+  .assignment-list .desc { display: block; color: var(--ink-soft); font-size: 1rem; }
+  .assignment-list .meta { color: var(--ink-faint); font-size: .9rem; white-space: nowrap; text-align: right; }
+  .assignment-list li.completed .title { text-decoration: line-through; color: var(--ink-faint); }
+  .tag { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: .85rem; margin-left: 6px; border: 1px solid currentColor; }
+  .tag-new { color: #3b7a4a; } .tag-lesson { color: #2f5f8f; } .tag-activity { color: #8a6a12; }
+  .tag-quiz { color: #6a3f8a; } .tag-assessment { color: #a4472a; } .tag-completed { color: var(--ink-faint); }
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div><h1>Assignments</h1><div class="sub">Collection · {{ assignments|length }} assignment{{ assignments|length|pluralize }}</div></div>
+  <a class="btn-ink" href="{% url 'add_assignment' %}">+ New assignment</a>
+</div>
+
+{% if assignments %}
+<div class="filters" role="group" aria-label="Filter by type">
+  <span class="label">Show:</span>
+  <button type="button" class="chip" data-filter="all" aria-pressed="true">All</button>
+  {% for t in types %}<button type="button" class="chip" data-filter="{{ t }}" aria-pressed="false">{{ t }}</button>{% endfor %}
+</div>
+<ul class="assignment-list" id="assignment-list">
+  {% for a in assignments %}
+  <li data-type="{{ a.assignment_type }}" class="{% if a.assignment_type == 'Completed' %}completed{% endif %}">
+    <span class="glyph">{% if a.assignment_type == 'Completed' %}&times;{% else %}&bull;{% endif %}</span>
+    <span>
+      <a class="title" href="{% url 'assignment_detail' a.id %}">{{ a.title }}</a><span class="tag tag-{{ a.assignment_type|lower }}">{{ a.assignment_type }}</span>
+      {% if a.description %}<span class="desc">{{ a.description|truncatechars:120 }}</span>{% endif %}
+    </span>
+    <span class="meta">{{ a.date_filed|date:'j M' }}</span>
+  </li>
+  {% endfor %}
+</ul>
+<p class="empty" id="filter-empty" hidden>No assignments of this type.</p>
+{% else %}
+<p class="empty">No assignments yet. Add your first one to start tracking classes, quizzes and projects.</p>
+{% endif %}
+{% endblock %}
+
+{% block script %}
+<script>
+document.querySelectorAll('.chip').forEach(function (chip) {
+  chip.addEventListener('click', function () {
+    document.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+    var shown = 0;
+    document.querySelectorAll('#assignment-list li').forEach(function (li) {
+      var show = chip.dataset.filter === 'all' || li.dataset.type === chip.dataset.filter;
+      li.hidden = !show; if (show) shown++;
+    });
+    document.getElementById('filter-empty').hidden = shown > 0;
+  });
+});
+</script>
+{% endblock %}

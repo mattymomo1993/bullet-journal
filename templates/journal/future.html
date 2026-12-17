@@ -1,0 +1,46 @@
+{% extends 'journal/base.html' %}
+{% block title %}Future Log{% endblock %}
+
+{% block style %}
+  .future { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .future section { padding: 12px 16px 18px; border-bottom: 1px dashed var(--rule); min-height: 190px; }
+  .future section:not(:nth-child(3n)) { border-right: 1px dashed var(--rule); }
+  .future h2 { font-family: var(--script); font-size: 1.9rem; margin: 0 0 4px; display: flex; justify-content: space-between; align-items: baseline; }
+  .future h2 a { font-family: var(--hand); font-size: .9rem; color: var(--ink-faint); }
+  .future .bullet { font-size: 1.1rem; grid-template-columns: 14px 22px 1fr auto; }
+  .future .rapid-log .kind-picker label { padding: 2px 6px; font-size: .95rem; }
+  .future .rapid-log input[type="text"] { font-size: 1rem; }
+  .future .rapid-log .btn-ink { display: none; }
+  @media (max-width: 1000px) { .future { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .future section:not(:nth-child(3n)) { border-right: none; } .future section:nth-child(odd) { border-right: 1px dashed var(--rule); } }
+  @media (max-width: 620px) { .future { grid-template-columns: minmax(0, 1fr); } .future section { border-right: none !important; min-height: 0; } }
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Future Log</h1>
+    <div class="sub">The next six months. Park things here until their month comes round.</div>
+  </div>
+</div>
+
+<div class="future">
+  {% for m in months %}
+  <section aria-labelledby="fm{{ forloop.counter }}">
+    <h2 id="fm{{ forloop.counter }}">{{ m.month|date:'F' }}
+      <a href="{% url 'monthly_log' m.month.year m.month.month %}">{{ m.month|date:'Y' }} &rarr;</a></h2>
+    {% if m.bullets %}
+      <ul class="bullets">{% for b in m.bullets %}{% include 'journal/_bullet.html' with b=b can_migrate=True %}{% endfor %}</ul>
+    {% endif %}
+    {% include 'journal/_rapid_log.html' with log_month=m.month field_id=m.month|date:'Ym' placeholder='Add…' compact=True %}
+  </section>
+  {% endfor %}
+</div>
+
+{% if later %}
+<h2 class="section-title">Further out</h2>
+<ul class="bullets">{% for b in later %}{% include 'journal/_bullet.html' with b=b %}{% endfor %}</ul>
+{% endif %}
+
+<p class="hint" style="margin-top:18px">When a month arrives, its entries appear on that month's Monthly Log. Birthdays, exams, trips and deadlines belong here.</p>
+{% endblock %}

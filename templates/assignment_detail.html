@@ -1,157 +1,47 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="stylesheet" href="https://unpkg.com/papercss@1.8.2/dist/paper.min.css">
-    <title>{{ assignment.title }} | Assignment Detail</title>
-  </head>
+{% extends 'journal/base.html' %}
+{% block title %}{{ assignment.title }}{% endblock %}
 
-  <style>
-    body {
-      background-color: #F5FFFA;
-    }
-    .navbar_box {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-      padding: 12px 16px;
-      flex-wrap: wrap;
-      border-bottom: 1px solid #ddd;
-      background: white;
-    }
-    .detail-container {
-      max-width: 700px;
-      margin: 30px auto;
-      padding: 0 16px;
-    }
-    .detail-card {
-      border-radius: 12px;
-      padding: 24px;
-      background: white;
-      box-shadow: 2px 3px 10px rgba(0,0,0,0.08);
-      margin-bottom: 24px;
-    }
-    .detail-card h2 {
-      margin: 0 0 6px;
-    }
-    .detail-card .meta {
-      font-size: 0.85rem;
-      color: #777;
-      margin-bottom: 14px;
-    }
-    .detail-card .description {
-      font-size: 1rem;
-      color: #444;
-      margin: 0;
-    }
-    .type-badge {
-      display: inline-block;
-      padding: 3px 12px;
-      border-radius: 12px;
-      font-size: 0.85rem;
-      font-weight: bold;
-      margin-bottom: 14px;
-    }
-    .badge-new        { background: #d4edda; color: #155724; }
-    .badge-lesson     { background: #cce5ff; color: #004085; }
-    .badge-activity   { background: #fff3cd; color: #856404; }
-    .badge-quiz       { background: #e2d9f3; color: #4a235a; }
-    .badge-assessment { background: #fde8d8; color: #7d2a00; }
-    .badge-completed  { background: #d6d8db; color: #383d41; }
+{% block style %}
+  .detail { max-width: 680px; }
+  .detail .description { font-size: 1.25rem; white-space: pre-line; margin: 0 0 24px; }
+  .type-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 28px; }
+  .type-btn { margin: 0; box-shadow: none; font-family: inherit; cursor: pointer; padding: 3px 14px; border: 2px solid var(--rule); color: var(--ink); text-decoration: none; background: transparent;
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; font-size: 1.05rem; }
+  .type-btn:hover { border-color: var(--ink-soft); color: var(--accent); }
+  .type-btn.current { border-color: var(--ink); background: var(--tab); font-weight: bold; cursor: default; }
+  .bottom-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn-danger-ink { border-color: var(--accent) !important; color: var(--accent) !important; }
+{% endblock %}
 
-    /* Type buttons */
-    .type-section h4 {
-      margin-bottom: 10px;
-      font-size: 0.95rem;
-      color: #555;
-    }
-    .type-buttons {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 24px;
-    }
-    .type-buttons a,
-    .type-buttons .current-type {
-      text-align: center;
-      min-width: 120px;
-      font-size: 0.85rem;
-    }
-    /* The current type: drawn pressed-in and not clickable */
-    .type-buttons .current-type {
-      cursor: default;
-      font-weight: bold;
-      border-width: 3px !important;
-      box-shadow: none;
-      transform: translateY(2px);
-    }
-    .btn-new        { background: #d4edda !important; color: #155724 !important; border-color: #b8ddc5 !important; }
-    .btn-lesson     { background: #cce5ff !important; color: #004085 !important; border-color: #b8d8ff !important; }
-    .btn-activity   { background: #fff3cd !important; color: #856404 !important; border-color: #ffe69c !important; }
-    .btn-quiz       { background: #e2d9f3 !important; color: #4a235a !important; border-color: #d0c3ea !important; }
-    .btn-assessment { background: #fde8d8 !important; color: #7d2a00 !important; border-color: #f8c8a8 !important; }
-    .btn-completed  { background: #d6d8db !important; color: #383d41 !important; border-color: #c0c3c6 !important; }
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ assignment.title }}</h1>
+    <div class="sub">Assignment · filed {{ assignment.date_filed|date:'j F Y' }}</div>
+  </div>
+  <a class="btn-ink" href="{% url 'assignments' %}">&larr; All assignments</a>
+</div>
 
-    /* Delete / back section */
-    .bottom-actions {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-  </style>
+<div class="detail">
+  <p class="description">{{ assignment.description|default:"No description." }}</p>
 
-  <body>
+  <h2 class="section-title">Where is it at?</h2>
+  <div class="type-buttons">
+    {% for t in types %}
+      {% if t == assignment.assignment_type %}
+        <span class="type-btn current" aria-current="true" title="Current type">&#10003; {{ t }}</span>
+      {% else %}
+        <form method="post" action="{% url t|lower|add:'_assignment' assignment.id %}" style="margin:0">{% csrf_token %}
+          <button type="submit" class="type-btn">{{ t }}</button></form>
+      {% endif %}
+    {% endfor %}
+  </div>
 
-    <!-- Navbar -->
-    <div class="navbar_box">
-      <a href="{% url 'home' %}" class="paper-btn btn-info">Home</a>
-      <a href="{% url 'journal' %}" class="paper-btn btn-info">&#8592; Back to Journal</a>
-    </div>
-
-    <div class="detail-container">
-
-      <!-- Assignment info card -->
-      <div class="detail-card">
-        <h2>{{ assignment.title }}</h2>
-        <div>
-          <span class="type-badge badge-{{ assignment.assignment_type|lower }}">
-            {{ assignment.assignment_type }}
-          </span>
-        </div>
-        <p class="meta">Filed {{ assignment.date_filed|timesince }} ago</p>
-        <p class="description">{{ assignment.description|default:"No description provided." }}</p>
-      </div>
-
-      <!-- Change type -->
-      <div class="type-section">
-        <h4>Change Assignment Type:</h4>
-        <div class="type-buttons">
-          {% for t in types %}
-            {% if t == assignment.assignment_type %}
-              <span class="paper-btn btn-{{ t|lower }} current-type" aria-current="true"
-                    title="This is the current type">&#10003; {{ t }}</span>
-            {% else %}
-              <a href="{% url t|lower|add:'_assignment' assignment.id %}"
-                 class="paper-btn btn-{{ t|lower }}">{{ t }}</a>
-            {% endif %}
-          {% endfor %}
-        </div>
-      </div>
-
-      <!-- Delete / back -->
-      <div class="bottom-actions">
-        <a href="{% url 'journal' %}" class="paper-btn btn-info">Back to Journal</a>
-        <a href="{% url 'delete_assignment' assignment.id %}"
-           class="paper-btn btn-danger"
-           onclick="return confirm('Are you sure you want to permanently delete &quot;{{ assignment.title }}&quot;?')">
-          Delete Assignment
-        </a>
-      </div>
-
-    </div>
-
-  </body>
-</html>
+  <div class="bottom-actions">
+    <a href="{% url 'assignments' %}" class="btn-ink">Back to Assignments</a>
+    <form method="post" action="{% url 'delete_assignment' assignment.id %}" style="margin:0"
+          onsubmit="return confirm('Delete “{{ assignment.title|escapejs }}” for good?')">{% csrf_token %}
+      <button type="submit" class="btn-ink btn-danger-ink" style="margin:0">Delete assignment</button></form>
+  </div>
+</div>
+{% endblock %}

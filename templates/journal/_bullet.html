@@ -1,0 +1,60 @@
+{% comment %}
+One rapid-logged line. Expects `b` (a Bullet). Optional: `can_migrate` (show "> Move to today").
+{% endcomment %}
+<li class="bullet bullet-{{ b.kind }} status-{{ b.status }} sig-{{ b.signifier|default:'none' }}" id="b{{ b.id }}">
+  <span class="sig" {% if b.signifier %}title="{{ b.get_signifier_display }}"{% endif %}>{% if b.signifier == 'priority' %}*{% elif b.signifier == 'inspiration' %}!{% endif %}</span>
+
+  {% if b.kind == 'task' and b.status == 'open' or b.kind == 'task' and b.status == 'done' %}
+    <form method="post" action="{% url 'bullet_action' b.id 'done' %}" data-keep-scroll>
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" class="glyph"
+              aria-label="{% if b.status == 'done' %}Mark “{{ b.text }}” not done{% else %}Mark “{{ b.text }}” done{% endif %}"
+              title="{% if b.status == 'done' %}Done – click to reopen{% else %}Click to mark done{% endif %}">{{ b.glyph }}</button>
+    </form>
+  {% else %}
+    <span class="glyph" title="{{ b.get_kind_display }}{% if b.status != 'open' %} · {{ b.get_status_display }}{% endif %}">{{ b.glyph }}</span>
+  {% endif %}
+
+  <span class="text">{{ b.text }}{% if b.status == 'scheduled' %}<span class="where">(scheduled)</span>{% elif b.status == 'migrated' %}<span class="where">(moved)</span>{% endif %}</span>
+
+  <details class="menu">
+    <summary aria-label="Options for “{{ b.text }}”" title="Options">&#8943;</summary>
+    <div class="menu-body" data-keep-scroll>
+      {% if b.kind == 'task' and b.status == 'open' %}
+        <form method="post" action="{% url 'bullet_action' b.id 'done' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit"><span class="mono">&times;</span> Mark done</button></form>
+        {% if can_migrate %}
+        <form method="post" action="{% url 'bullet_action' b.id 'migrate' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit"><span class="mono">&gt;</span> Move to today</button></form>
+        {% endif %}
+        <form method="post" action="{% url 'bullet_action' b.id 'schedule' %}" class="schedule-row">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label class="mono" for="sched{{ b.id }}" title="Schedule">&lt;</label>
+          <select name="month" id="sched{{ b.id }}" aria-label="Schedule “{{ b.text }}” for">
+            {% for m in month_choices %}{% if m != b.log_month %}<option value="{{ m|date:'Y-m' }}">{{ m|date:'F Y' }}</option>{% endif %}{% endfor %}
+          </select>
+          <button type="submit">Schedule</button>
+        </form>
+      {% elif b.kind == 'task' and b.status == 'done' %}
+        <form method="post" action="{% url 'bullet_action' b.id 'done' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit"><span class="mono">&bull;</span> Not done yet</button></form>
+      {% endif %}
+
+      {% if b.status == 'cancelled' %}
+        <form method="post" action="{% url 'bullet_action' b.id 'cancel' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit"><span class="mono">&#8634;</span> Restore</button></form>
+      {% elif b.status == 'open' %}
+        <form method="post" action="{% url 'bullet_action' b.id 'cancel' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit"><span class="mono"><s>a</s></span> Strike out (no longer relevant)</button></form>
+      {% endif %}
+
+      <hr>
+      <form method="post" action="{% url 'bullet_action' b.id 'priority' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit"><span class="mono" style="color:var(--accent)">*</span> {% if b.signifier == 'priority' %}Remove priority{% else %}Mark priority{% endif %}</button></form>
+      <form method="post" action="{% url 'bullet_action' b.id 'inspiration' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit"><span class="mono" style="color:var(--accent)">!</span> {% if b.signifier == 'inspiration' %}Remove inspiration{% else %}Mark as inspiration{% endif %}</button></form>
+      <hr>
+      <form method="post" action="{% url 'bullet_action' b.id 'delete' %}" onsubmit="return confirm('Erase this line completely?')">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="danger"><span class="mono">&#9003;</span> Erase</button></form>
+    </div>
+  </details>
+</li>

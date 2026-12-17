@@ -1,0 +1,259 @@
+{% extends 'journal/base.html' %}
+{% block title %}{{ date|date:'l, j F' }}{% endblock %}
+
+{% block style %}
+  .day-pager a { font-size: .95rem; }
+  .log-area { max-width: 760px; }
+
+  /* Scrapbook: photos and drawings taped onto the page */
+  .scrapbook-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 6px 0 14px; }
+  .scrapbook-tools label.btn-ink { cursor: pointer; margin: 0; }
+  .photo-form[hidden] { display: none; }
+  .photo-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 14px;
+    padding: 10px 12px; border: 2px dashed var(--ink-soft); border-radius: 6px 14px 6px 14px; }
+  .photo-form img { max-height: 90px; max-width: 120px; border: 4px solid #fff; box-shadow: var(--shadow); }
+  .photo-form input[type="text"] { margin: 0; flex: 1; min-width: 160px; background: transparent; color: var(--ink); }
+  .scrapbook { display: flex; flex-wrap: wrap; gap: 30px 26px; padding: 14px 4px 6px; }
+  .polaroid {
+    position: relative; background: #fffdf8; padding: 10px 10px 8px; width: 210px;
+    box-shadow: 0 2px 4px rgba(0,0,0,.18), 0 8px 18px rgba(0,0,0,.12);
+    transform: rotate(-2deg); transition: transform .2s ease;
+  }
+  .polaroid:nth-child(2n) { transform: rotate(1.6deg); }
+  .polaroid:nth-child(3n) { transform: rotate(-0.8deg); }
+  .polaroid:hover, .polaroid:focus-within { transform: rotate(0) scale(1.03); z-index: 3; }
+  .polaroid::before {  /* washi tape */
+    content: ''; position: absolute; top: -12px; left: 50%; width: 90px; height: 24px;
+    transform: translateX(-50%) rotate(-3deg);
+    background: repeating-linear-gradient(45deg, rgba(214,190,140,.75) 0 8px, rgba(226,205,160,.75) 8px 16px);
+    box-shadow: 0 1px 2px rgba(0,0,0,.12);
+  }
+  .polaroid.sketch::before { background: repeating-linear-gradient(45deg, rgba(150,180,200,.7) 0 8px, rgba(170,200,215,.7) 8px 16px); }
+  .polaroid button.open-image { display: block; padding: 0; margin: 0; border: none; background: none; box-shadow: none; width: 100%; cursor: zoom-in; }
+  .polaroid img { display: block; width: 100%; height: 170px; object-fit: cover; border: none; }
+  .polaroid.sketch img { object-fit: contain; background: #fbfaf5; }
+  .polaroid .caption { font-family: var(--script); font-size: 1.35rem; color: #3a372f; text-align: center; margin: 6px 0 0; min-height: 1.2em; line-height: 1.1; }
+  .polaroid .menu { position: absolute; top: 4px; right: 4px; }
+  .polaroid .menu summary { background: rgba(255,255,255,.85); color: #333; }
+  .lightbox { border: none; padding: 0; background: transparent; max-width: 94vw; max-height: 94vh; }
+  .lightbox::backdrop { background: rgba(20,18,15,.82); }
+  .lightbox img { max-width: 94vw; max-height: 86vh; display: block; border: 10px solid #fffdf8; }
+  .lightbox p { color: #fff; text-align: center; font-family: var(--script); font-size: 1.6rem; margin: 6px 0 0; }
+  .lightbox form { position: absolute; top: 6px; right: 6px; margin: 0; }
+
+  /* Reflections and habits, side by side */
+  .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 30px; }
+  .box { border: 2px solid var(--ink); padding: 12px 16px 14px; background: var(--paper);
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+  .box h3 { margin: 0 0 8px; font-size: 1.3rem; }
+  .reflection { margin: 0 0 12px; }
+  .reflection .label { font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+  .reflection p { margin: 2px 0 0; white-space: pre-line; font-size: 1.1rem; }
+  .habit-list { list-style: none; padding: 0; margin: 0; }
+  .habit-list li { display: flex; align-items: center; gap: 10px; padding: 2px 0; text-indent: 0; }
+  .habit-list li::before { content: none; }
+  .tick {
+    width: 26px; height: 26px; padding: 0; margin: 0; border: 2px solid var(--ink-soft); background: transparent;
+    border-radius: 4px 8px 4px 8px; font-size: 1rem; line-height: 1; color: var(--paper); box-shadow: none;
+  }
+  .tick[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); }
+  .tick:hover { transform: none; border-color: var(--accent); }
+  @media (max-width: 820px) { .boxes { grid-template-columns: 1fr; } .polaroid { width: 46%; } .scrapbook { gap: 26px 4%; } }
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ date|date:'l' }}</h1>
+    <div class="sub">{{ date|date:'j F Y' }}{% if date == today %} · <b style="color:var(--accent)">today</b>{% endif %}</div>
+  </div>
+  <nav class="pager day-pager" aria-label="Days">
+    <a href="{% url 'daily_log' prev_day.year prev_day.month prev_day.day %}" rel="prev">&larr; {{ prev_day|date:'D j' }}</a>
+    {% if date != today %}<a href="{% url 'journal' %}">Today</a>{% endif %}
+    <a href="{% url 'daily_log' next_day.year next_day.month next_day.day %}" rel="next">{{ next_day|date:'D j' }} &rarr;</a>
+    <a href="{% url 'monthly_log' date.year date.month %}">{{ date|date:'F' }} log</a>
+  </nav>
+</div>
+
+{% if to_migrate %}
+<section class="migration" aria-labelledby="mig-title">
+  <h3 id="mig-title">Migration · {{ to_migrate|length }} unfinished task{{ to_migrate|length|pluralize }}</h3>
+  <p>Before you start today, decide what each one deserves. If it isn't worth rewriting, strike it out.</p>
+  <ul class="bullets">
+    {% for b in to_migrate %}
+    <li class="bullet status-open sig-{{ b.signifier|default:'none' }}">
+      <span class="sig">{% if b.signifier == 'priority' %}*{% elif b.signifier == 'inspiration' %}!{% endif %}</span>
+      <span class="glyph">&bull;</span>
+      <span class="text">{{ b.text }} <span class="where">from {{ b.log_date|date:'D j M' }}</span></span>
+    </li>
+    <li class="migrate-actions" style="list-style:none" data-keep-scroll>
+      <form method="post" action="{% url 'bullet_action' b.id 'migrate' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" title="Rewrite it on today's page"><span class="mono">&gt;</span> Today</button></form>
+      <form method="post" action="{% url 'bullet_action' b.id 'schedule' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <select name="month" aria-label="Schedule “{{ b.text }}” for">
+          {% for m in month_choices %}<option value="{{ m|date:'Y-m' }}">{{ m|date:'M Y' }}</option>{% endfor %}
+        </select>
+        <button type="submit" title="Move it to a monthly or future log"><span class="mono">&lt;</span> Schedule</button></form>
+      <form method="post" action="{% url 'bullet_action' b.id 'done' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit"><span class="mono">&times;</span> Already done</button></form>
+      <form method="post" action="{% url 'bullet_action' b.id 'cancel' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit"><span class="mono"><s>a</s></span> Strike out</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="log-area" aria-label="Daily log">
+  {% if bullets %}
+    <ul class="bullets">
+      {% for b in bullets %}{% include 'journal/_bullet.html' with b=b can_migrate=False %}{% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">{% if date == today %}A fresh page. Log what's on your mind — one short line at a time.{% else %}Nothing was logged on this day.{% endif %}</p>
+  {% endif %}
+  {% include 'journal/_rapid_log.html' with log_date=date autofocus=True field_id='rapid-day' %}
+</section>
+
+<section aria-labelledby="scrap-title">
+  <h2 class="section-title" id="scrap-title">Scrapbook <small>photos &amp; drawings</small></h2>
+  <div class="scrapbook-tools">
+    <label class="btn-ink" for="photo-input" id="photo-label">&#128247; Add a photo</label>
+    <button type="button" class="btn-ink" id="open-sketch">&#9998; Draw or sketch a chart</button>
+  </div>
+  <form class="photo-form" id="photo-form" method="post" action="{% url 'photo_add' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="log_date" value="{{ date|date:'Y-m-d' }}">
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <input type="file" name="image" id="photo-input" accept="image/*" required>
+    <img id="photo-preview" alt="" hidden>
+    <input type="text" name="caption" maxlength="200" placeholder="Caption (optional)" aria-label="Photo caption">
+    <button type="submit" class="btn-ink">Tape it in</button>
+  </form>
+
+  {% if images %}
+  <div class="scrapbook">
+    {% for img in images %}
+    <figure class="polaroid {{ img.kind }}" style="margin:0">
+      <button type="button" class="open-image" data-src="{% url 'image_file' img.id %}" data-caption="{{ img.caption }}"
+              aria-label="Open {{ img.get_kind_display|lower }}{% if img.caption %}: {{ img.caption }}{% endif %}">
+        <img src="{% url 'image_file' img.id %}" alt="{{ img.caption|default:img.get_kind_display }}" loading="lazy">
+      </button>
+      <figcaption class="caption">{{ img.caption }}</figcaption>
+      <details class="menu">
+        <summary aria-label="Options for this {{ img.get_kind_display|lower }}">&#8943;</summary>
+        <div class="menu-body" data-keep-scroll>
+          <form method="post" action="{% url 'image_delete' img.id %}" onsubmit="return confirm('Remove this {{ img.get_kind_display|lower }} from the page?')">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="danger"><span class="mono">&#9003;</span> Remove</button>
+          </form>
+        </div>
+      </details>
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p class="empty">Tape in a photo from your day, or draw a quick sketch, mood chart or diagram.</p>
+  {% endif %}
+</section>
+
+<div class="boxes">
+  <section class="box" aria-labelledby="refl-title">
+    <h3 id="refl-title">Reflection</h3>
+    {% for r in morning %}
+      <div class="reflection"><span class="label">&#127749; Morning · {{ r.submission_time|time:'g:i a' }}</span>
+        {% if r.title and r.title != 'Morning reflection' %}<b>{{ r.title }}</b>{% endif %}<p>{{ r.content }}</p></div>
+    {% endfor %}
+    {% for r in evening %}
+      <div class="reflection"><span class="label">&#127769; Evening · {{ r.submission_time|time:'g:i a' }}</span>
+        {% if r.title and r.title != 'Evening reflection' %}<b>{{ r.title }}</b>{% endif %}<p>{{ r.content }}</p></div>
+    {% endfor %}
+    {% if date == today %}
+      <p style="margin:6px 0 0; display:flex; gap:8px; flex-wrap:wrap">
+        {% if not morning %}<a class="btn-ink" href="{% url 'add_reflection' %}?type=morning">&#127749; Morning reflection</a>{% endif %}
+        {% if not evening %}<a class="btn-ink" href="{% url 'add_reflection' %}?type=evening">&#127769; Evening reflection</a>{% endif %}
+      </p>
+    {% elif not morning and not evening %}
+      <p class="empty">No reflection this day.</p>
+    {% endif %}
+  </section>
+
+  <section class="box" aria-labelledby="habit-title">
+    <h3 id="habit-title">Trackers</h3>
+    {% if habits %}
+      <ul class="habit-list">
+        {% for h in habits %}
+        <li>
+          <form method="post" action="{% url 'habit_toggle' h.habit.id %}" class="habit-toggle" data-keep-scroll style="margin:0">
+            {% csrf_token %}<input type="hidden" name="day" value="{{ date|date:'Y-m-d' }}">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="tick" aria-pressed="{{ h.on|yesno:'true,false' }}" aria-label="{{ h.habit.name }}">&#10003;</button>
+          </form>
+          <span>{{ h.habit.name }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="hint"><a href="{% url 'trackers' date.year date.month %}">See this month's chart &rarr;</a></p>
+    {% else %}
+      <p class="empty">No habits tracked this month.</p>
+      <a class="btn-ink" href="{% url 'trackers' date.year date.month %}">Set up a habit tracker</a>
+    {% endif %}
+  </section>
+</div>
+
+<dialog class="lightbox" id="lightbox" aria-label="Photo">
+  <form method="dialog"><button class="btn-ink" style="background:#fffdf8;color:#222" aria-label="Close">&times;</button></form>
+  <img id="lightbox-img" alt="">
+  <p id="lightbox-caption"></p>
+</dialog>
+
+{% include 'journal/_sketchpad.html' with log_date=date %}
+{% endblock %}
+
+{% block script %}
+<script>
+(function () {
+  // Photo picker: show a preview and the caption box once a photo is chosen.
+  var input = document.getElementById('photo-input');
+  var form = document.getElementById('photo-form');
+  var preview = document.getElementById('photo-preview');
+  form.hidden = true;
+  input.style.position = 'absolute'; input.style.left = '-9999px';
+  form.hidden = true;
+  // The label lives outside the form, so keep the input reachable while the form is hidden.
+  document.querySelector('.scrapbook-tools').appendChild(input);
+  input.setAttribute('form', 'photo-form');
+  input.addEventListener('change', function () {
+    var file = input.files && input.files[0];
+    if (!file) { form.hidden = true; return; }
+    preview.src = URL.createObjectURL(file); preview.hidden = false;
+    form.hidden = false;
+    form.querySelector('input[name="caption"]').focus();
+  });
+
+  // Lightbox for photos and drawings.
+  var box = document.getElementById('lightbox');
+  document.querySelectorAll('.open-image').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.getElementById('lightbox-img').src = btn.dataset.src;
+      document.getElementById('lightbox-img').alt = btn.dataset.caption || '';
+      document.getElementById('lightbox-caption').textContent = btn.dataset.caption || '';
+      if (box.showModal) box.showModal(); else window.open(btn.dataset.src);
+    });
+  });
+  box.addEventListener('click', function (e) { if (e.target === box) box.close(); });
+
+  // Tick habits without reloading the page.
+  document.querySelectorAll('form.habit-toggle').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = f.querySelector('.tick');
+      fetch(f.action, { method: 'POST', body: new FormData(f), headers: { 'X-Requested-With': 'fetch' } })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+        .then(function (data) { btn.setAttribute('aria-pressed', data.on ? 'true' : 'false'); })
+        .catch(function () { f.submit(); });
+    });
+  });
+})();
+</script>
+{% endblock %}

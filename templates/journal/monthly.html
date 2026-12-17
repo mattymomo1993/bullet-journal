@@ -1,0 +1,90 @@
+{% extends 'journal/base.html' %}
+{% block title %}{{ month|date:'F Y' }}{% endblock %}
+
+{% block style %}
+  .spread { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 44px; }
+  .spread > section + section { border-left: 1px dashed var(--rule); padding-left: 40px; }
+  .calendar { list-style: none; margin: 0; padding: 0; }
+  .calendar li { display: grid; grid-template-columns: 30px 22px 1fr; gap: 4px; align-items: baseline;
+    padding: 1px 0; text-indent: 0; font-size: 1.1rem; border-bottom: 1px dotted transparent; }
+  .calendar li::before { content: none; }
+  .calendar a.day { text-decoration: none; color: var(--ink); background: none; text-align: right; font-variant-numeric: tabular-nums; }
+  .calendar a.day:hover { color: var(--accent); }
+  .calendar .dow { color: var(--ink-faint); font-size: .95rem; }
+  .calendar .weekend .dow { color: var(--accent-2); }
+  .calendar .events { color: var(--ink-soft); }
+  .calendar .events span + span::before { content: ' · '; color: var(--ink-faint); }
+  .calendar .dot { color: var(--ink-faint); }
+  .calendar li.is-today { background: var(--highlight); border-radius: 4px; }
+  .calendar li.is-today a.day { color: var(--accent); font-weight: bold; }
+  .calendar li:hover { border-bottom-color: var(--rule); }
+  @media (max-width: 820px) {
+    .spread { grid-template-columns: minmax(0, 1fr); }
+    .spread > section + section { border-left: none; padding-left: 0; border-top: 1px dashed var(--rule); padding-top: 12px; margin-top: 18px; }
+  }
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ month|date:'F' }}</h1>
+    <div class="sub">{{ month|date:'Y' }} · Monthly Log</div>
+  </div>
+  <nav class="pager" aria-label="Months">
+    <a href="{% url 'monthly_log' prev_month.year prev_month.month %}" rel="prev">&larr; {{ prev_month|date:'M' }}</a>
+    {% if month != this_month %}<a href="{% url 'this_month' %}">This month</a>{% endif %}
+    <a href="{% url 'monthly_log' next_month.year next_month.month %}" rel="next">{{ next_month|date:'M' }} &rarr;</a>
+    <a href="{% url 'trackers' month.year month.month %}">Trackers</a>
+  </nav>
+</div>
+
+{% if to_migrate %}
+<section class="migration" aria-labelledby="mmig">
+  <h3 id="mmig">Monthly migration · {{ to_migrate|length }} task{{ to_migrate|length|pluralize }} left from earlier months</h3>
+  <p>A new month: rewrite what still matters, and let the rest go.</p>
+  <ul class="bullets">
+    {% for b in to_migrate %}
+      <li class="bullet status-open"><span class="sig">{% if b.signifier == 'priority' %}*{% endif %}</span><span class="glyph">&bull;</span>
+        <span class="text">{{ b.text }} <span class="where">from {{ b.log_month|date:'F' }}</span></span></li>
+      <li class="migrate-actions" style="list-style:none" data-keep-scroll>
+        <form method="post" action="{% url 'bullet_action' b.id 'schedule' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <input type="hidden" name="month" value="{{ this_month|date:'Y-m' }}">
+          <button type="submit"><span class="mono">&gt;</span> Move to {{ this_month|date:'F' }}</button></form>
+        <form method="post" action="{% url 'bullet_action' b.id 'migrate' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit"><span class="mono">&gt;</span> Today</button></form>
+        <form method="post" action="{% url 'bullet_action' b.id 'done' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit"><span class="mono">&times;</span> Done</button></form>
+        <form method="post" action="{% url 'bullet_action' b.id 'cancel' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit"><span class="mono"><s>a</s></span> Strike out</button></form>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="spread">
+  <section aria-labelledby="cal-title">
+    <h2 class="section-title" id="cal-title">Calendar <small>events from your daily logs</small></h2>
+    <ul class="calendar">
+      {% for d in days %}
+      <li class="{% if d.is_today %}is-today{% endif %} {% if d.is_weekend %}weekend{% endif %}">
+        <a class="day" href="{% url 'daily_log' d.date.year d.date.month d.date.day %}" aria-label="{{ d.date|date:'l j F' }}">{{ d.date.day }}</a>
+        <span class="dow">{{ d.date|date:'D'|slice:':1' }}</span>
+        <span class="events">{% for e in d.events %}<span>&#9675; {{ e.text }}</span>{% empty %}{% if d.has_entries %}<span class="dot" title="Has entries">&middot;&middot;&middot;</span>{% endif %}{% endfor %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hint">Click a day to open its Daily Log. Add an event there with <b>o</b> — it shows up here.</p>
+  </section>
+
+  <section aria-labelledby="task-title">
+    <h2 class="section-title" id="task-title">Tasks <small>for {{ month|date:'F' }}</small></h2>
+    {% if tasks %}
+      <ul class="bullets">{% for b in tasks %}{% include 'journal/_bullet.html' with b=b can_migrate=True %}{% endfor %}</ul>
+    {% else %}
+      <p class="empty">What do you want to get done this month?</p>
+    {% endif %}
+    {% include 'journal/_rapid_log.html' with log_month=month field_id='rapid-month' placeholder='Add something for this month…' %}
+  </section>
+</div>
+{% endblock %}

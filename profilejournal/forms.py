@@ -1,13 +1,17 @@
 from django import forms
-from .models import Assignments, ReflectionPost
+from .models import ReflectionPost
 
 
 class AddAssignment(forms.Form):
     title = forms.CharField(max_length=200)
-    description = forms.CharField(widget=forms.Textarea, required=False)
+    description = forms.CharField(widget=forms.Textarea(attrs={'rows': 4}), required=False)
 
 
 class AddReflection(forms.Form):
-    title = forms.CharField(max_length=200)
-    content = forms.CharField(widget=forms.Textarea, required=False)
-    name_post = forms.ChoiceField(choices=ReflectionPost.name_choices)
+    name_post = forms.TypedChoiceField(
+        label='When', choices=ReflectionPost.name_choices,
+        coerce=lambda v: v in (True, 'True'), widget=forms.RadioSelect)
+    title = forms.CharField(max_length=200, required=False,
+                            help_text='Optional. Leave blank for "Morning/Evening reflection".')
+    content = forms.CharField(label='Reflection', widget=forms.Textarea(attrs={'rows': 6}),
+                              required=False)

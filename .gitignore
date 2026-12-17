@@ -28,3 +28,6 @@ staticfiles/
 # OS
 .DS_Store
 Thumbs.db
+
+# Private journal uploads
+private_media/
