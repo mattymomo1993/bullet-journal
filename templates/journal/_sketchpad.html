@@ -1,13 +1,24 @@
 {% comment %}
-Sketch pad: draw with a mouse, finger or stylus, then save the drawing onto the page.
+Sketch pad: draw or handwrite with a mouse, finger, Apple Pencil or other stylus, then save it onto the page.
 Needs `log_date`. Opened by any element with id="open-sketch".
+
+Touch and stylus handling:
+  * Stylus pressure changes line width.
+  * Once a stylus is used, finger/palm touches stop drawing (palm rejection). The hand button turns finger drawing back on.
+  * Only one pointer draws at a time; a second finger cancels an accidental mark.
+  * Two-finger tap = undo (the usual iPad drawing shortcut).
+  * A stylus eraser end (e.g. Surface Pen) erases.
+  * On tablets and phones the pad fills the screen; rotating never stretches the drawing.
 {% endcomment %}
 <style>
   .sketch-dialog {
-    width: min(980px, 96vw); max-height: 96vh; padding: 14px 16px 16px; border: 2px solid var(--ink);
+    width: min(1000px, 96vw); max-width: 100vw; max-height: 96vh; padding: 14px 16px 16px; border: 2px solid var(--ink);
     border-radius: 6px 18px 6px 18px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow);
+    -webkit-tap-highlight-color: transparent;
   }
+  .sketch-dialog[open] { display: flex; }
   .sketch-dialog::backdrop { background: rgba(30, 26, 20, .55); }
+  .sketch-dialog form { display: flex; flex-direction: column; width: 100%; min-height: 0; margin: 0; }
   .sketch-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
   .sketch-head h2 { margin: 0; font-family: var(--script); font-size: 2rem; }
   .sketch-tools { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 8px; }
@@ -15,20 +26,46 @@ Needs `log_date`. Opened by any element with id="open-sketch".
   .tool-group .label { font-size: .8rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .06em; margin-right: 2px; }
   .tool {
     margin: 0; padding: 3px 9px; font-size: .95rem; background: transparent; color: var(--ink);
-    border: 2px solid var(--rule); box-shadow: none; min-width: 34px;
+    border: 2px solid var(--rule); box-shadow: none; min-width: 34px; touch-action: manipulation;
   }
   .tool:hover { transform: none; border-color: var(--ink-soft); }
   .tool[aria-pressed="true"] { border-color: var(--ink); background: var(--tab); font-weight: bold; }
   .swatch { width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; }
   .swatch[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .canvas-wrap { position: relative; width: 100%; aspect-ratio: 10 / 7; border: 1px solid var(--rule);
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,.03); max-height: 64vh; margin: 0 auto; }
-  .canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+  /* The stage takes the free space; the canvas box inside keeps the drawing's shape and is centred. */
+  .canvas-stage { position: relative; height: min(62vh, 640px); display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .canvas-wrap { position: relative; border: 1px solid var(--rule); box-shadow: inset 0 0 0 1px rgba(0,0,0,.03); }
+  .canvas-wrap canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
   #sketch-ink { cursor: crosshair; }
-  .sketch-foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 10px; }
-  .sketch-foot input[type="text"] { flex: 1; min-width: 200px; margin: 0; background: transparent; color: var(--ink); }
+  .sketch-status { min-height: 1.3em; margin: 6px 0 0; font-size: .9rem; color: var(--ink-soft); text-align: center; }
+  .sketch-foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 8px; }
+  .sketch-foot input[type="text"] { flex: 1; min-width: 180px; margin: 0; background: transparent; color: var(--ink); }
   .sketch-foot .actions { display: flex; gap: 8px; }
-  @media (max-width: 600px) { .canvas-wrap { aspect-ratio: 7 / 9; } }
+
+  /* Tablets and phones: full screen, finger-sized controls, nothing scrolls behind it. */
+  @media (pointer: coarse), (max-width: 760px) {
+    .sketch-dialog {
+      width: 100vw; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: none; border-radius: 0;
+      padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+               max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+    .sketch-dialog form { height: 100%; }
+    .sketch-head h2 { font-size: 1.6rem; }
+    .sketch-tools { gap: 6px 12px; }
+    .tool { min-height: 44px; min-width: 44px; font-size: 1rem; }
+    .swatch { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
+    .canvas-stage { flex: 1; height: auto; }
+  }
+  @media (max-width: 760px) {
+    /* Phones: one row of icons that scrolls sideways, so the canvas keeps most of the screen. */
+    .sketch-tools { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    .tool-group { flex-shrink: 0; }
+    .tool .word { display: none; }
+  }
 </style>
 
 <dialog class="sketch-dialog" id="sketch-dialog" aria-labelledby="sketch-title">
@@ -46,10 +83,10 @@ Needs `log_date`. Opened by any element with id="open-sketch".
     <div class="sketch-tools" role="toolbar" aria-label="Drawing tools">
       <div class="tool-group" data-group="tool">
         <span class="label">Tool</span>
-        <button type="button" class="tool" data-tool="pen" aria-pressed="true" title="Pen (P)">&#9998; Pen</button>
-        <button type="button" class="tool" data-tool="highlighter" aria-pressed="false" title="Highlighter (H)">&#9646; Highlight</button>
-        <button type="button" class="tool" data-tool="line" aria-pressed="false" title="Straight line, good for charts (L)">&#9585; Line</button>
-        <button type="button" class="tool" data-tool="eraser" aria-pressed="false" title="Eraser (E)">&#9003; Eraser</button>
+        <button type="button" class="tool" data-tool="pen" aria-pressed="true" title="Pen (P)">&#9998;<span class="word"> Pen</span></button>
+        <button type="button" class="tool" data-tool="highlighter" aria-pressed="false" title="Highlighter (H)">&#9646;<span class="word"> Highlight</span></button>
+        <button type="button" class="tool" data-tool="line" aria-pressed="false" title="Straight line, good for charts (L)">&#9585;<span class="word"> Line</span></button>
+        <button type="button" class="tool" data-tool="eraser" aria-pressed="false" title="Eraser (E)">&#9003;<span class="word"> Eraser</span></button>
       </div>
       <div class="tool-group" data-group="color">
         <span class="label">Ink</span>
@@ -66,16 +103,21 @@ Needs `log_date`. Opened by any element with id="open-sketch".
         <button type="button" class="tool" data-size="14" aria-pressed="false" aria-label="Thick" style="font-size:1.3rem;line-height:1">&#9679;</button>
       </div>
       <div class="tool-group">
-        <button type="button" class="tool" id="sketch-undo" title="Undo (Ctrl+Z)">&#8630; Undo</button>
-        <button type="button" class="tool" id="sketch-clear">Clear</button>
-        <button type="button" class="tool" id="sketch-grid" aria-pressed="true" title="Dot grid, saved with the drawing">&#8759; Grid</button>
+        <button type="button" class="tool" id="sketch-undo" title="Undo (Ctrl+Z, or tap with two fingers)">&#8630;<span class="word"> Undo</span></button>
+        <button type="button" class="tool" id="sketch-clear" title="Clear">&#10006;<span class="word"> Clear</span></button>
+        <button type="button" class="tool" id="sketch-grid" aria-pressed="true" title="Dot grid, saved with the drawing">&#8759;<span class="word"> Grid</span></button>
+        <button type="button" class="tool" id="sketch-finger" aria-pressed="true"
+                title="Finger drawing. Turns off by itself when you use a stylus, so your palm doesn't draw.">&#9995;<span class="word"> Finger</span></button>
       </div>
     </div>
 
-    <div class="canvas-wrap" id="sketch-wrap">
-      <canvas id="sketch-paper" aria-hidden="true"></canvas>
-      <canvas id="sketch-ink" role="img" aria-label="Drawing area. Draw with a mouse, finger or stylus."></canvas>
+    <div class="canvas-stage" id="sketch-stage">
+      <div class="canvas-wrap" id="sketch-wrap">
+        <canvas id="sketch-paper" aria-hidden="true"></canvas>
+        <canvas id="sketch-ink" role="img" aria-label="Drawing area. Draw with a mouse, finger or stylus."></canvas>
+      </div>
     </div>
+    <p class="sketch-status" id="sketch-status" role="status" aria-live="polite"></p>
 
     <div class="sketch-foot">
       <input type="text" name="caption" maxlength="200" placeholder="Caption (optional)" aria-label="Drawing caption">
@@ -96,22 +138,41 @@ Needs `log_date`. Opened by any element with id="open-sketch".
   var paper = document.getElementById('sketch-paper');
   var ink = document.getElementById('sketch-ink');
   var wrap = document.getElementById('sketch-wrap');
+  var stage = document.getElementById('sketch-stage');
+  var status = document.getElementById('sketch-status');
+  var fingerBtn = document.getElementById('sketch-finger');
   var pctx = paper.getContext('2d');
   var ctx = ink.getContext('2d');
   var PAPER = '#fbfaf5', DOT = '#cfc9bc';
+  var LONG_SIDE = 1600;   // drawing resolution along the longer side
 
-  var state = { tool: 'pen', color: '#2b2a27', size: 3, grid: true };
+  var state = { tool: 'pen', color: '#2b2a27', size: 3, grid: true, fingers: true, userChoseFingers: false };
   var strokes = [];       // everything drawn, so Undo can redraw
-  var current = null;
+  var current = null;     // the stroke being drawn
+  var activeId = null;    // the one pointer allowed to draw right now
+  var touches = {};       // fingers currently down: id -> {x, y, t}
+  var gesture = null;     // two-finger tap tracking
   var W = 0, H = 0;
 
-  function sizeCanvases() {
-    // Fixed drawing resolution from the box's shape; the display scales it.
-    var r = wrap.getBoundingClientRect();
-    var ratio = r.width / r.height || 10 / 7;
-    W = 1400; H = Math.round(W / ratio);
+  function say(text) { status.textContent = text; }
+
+  // ── Sizing: pick the drawing's shape when the pad opens, then only ever scale it ──
+  function chooseShape() {
+    var r = stage.getBoundingClientRect();
+    var ratio = (r.width && r.height) ? r.width / r.height : 10 / 7;
+    ratio = Math.max(0.5, Math.min(2.2, ratio));
+    if (ratio >= 1) { W = LONG_SIDE; H = Math.round(LONG_SIDE / ratio); }
+    else { H = LONG_SIDE; W = Math.round(LONG_SIDE * ratio); }
     [paper, ink].forEach(function (c) { c.width = W; c.height = H; });
-    drawPaper(); redraw();
+    drawPaper(); redraw(); fit();
+  }
+  function fit() {
+    // Largest box with the drawing's shape that fits the stage (no stretching on rotate).
+    var r = stage.getBoundingClientRect();
+    if (!r.width || !r.height || !W) return;
+    var scale = Math.min(r.width / W, r.height / H);
+    wrap.style.width = Math.floor(W * scale) + 'px';
+    wrap.style.height = Math.floor(H * scale) + 'px';
   }
 
   function drawPaper(target) {
@@ -125,6 +186,7 @@ Needs `log_date`. Opened by any element with id="open-sketch".
     }
   }
 
+  // ── Drawing ──
   function styleFor(s, c) {
     c.globalCompositeOperation = s.tool === 'eraser' ? 'destination-out' : 'source-over';
     c.globalAlpha = s.tool === 'highlighter' ? 0.35 : 1;
@@ -132,12 +194,11 @@ Needs `log_date`. Opened by any element with id="open-sketch".
     c.lineCap = s.tool === 'highlighter' ? 'butt' : 'round';
     c.lineJoin = 'round';
   }
-
   function widthFor(s, p) {
     var base = s.tool === 'highlighter' ? Math.max(s.size * 4, 22) : s.tool === 'eraser' ? s.size * 4 : s.size;
-    return s.pressure ? base * (0.35 + (p || 0.5) * 1.3) : base;
+    if (!s.pressure || s.tool === 'highlighter') return base;
+    return base * (0.3 + (p > 0 ? p : 0.5) * 1.4);  // light touch ≈ thin, firm ≈ thick
   }
-
   function drawStroke(s, c) {
     styleFor(s, c);
     var pts = s.points;
@@ -149,11 +210,10 @@ Needs `log_date`. Opened by any element with id="open-sketch".
       c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); c.lineTo(pts[0][0] + 0.1, pts[0][1]); c.stroke();
     } else if (s.pressure) {
       for (var i = 1; i < pts.length; i++) {
-        c.lineWidth = widthFor(s, pts[i][2]);
+        c.lineWidth = widthFor(s, (pts[i - 1][2] + pts[i][2]) / 2);
         c.beginPath(); c.moveTo(pts[i - 1][0], pts[i - 1][1]); c.lineTo(pts[i][0], pts[i][1]); c.stroke();
       }
     } else {
-      // Smooth curve through the midpoints.
       c.lineWidth = widthFor(s);
       c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
       for (var j = 1; j < pts.length - 1; j++) {
@@ -165,40 +225,96 @@ Needs `log_date`. Opened by any element with id="open-sketch".
     }
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   }
-
   function redraw() {
     ctx.clearRect(0, 0, W, H);
     strokes.forEach(function (s) { drawStroke(s, ctx); });
     if (current) drawStroke(current, ctx);
   }
-
   function point(e) {
     var r = ink.getBoundingClientRect();
     return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height, e.pressure];
   }
 
+  // ── Fingers vs stylus ──
+  function setFingers(on, why) {
+    state.fingers = on;
+    fingerBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (why) say(why);
+  }
+  fingerBtn.addEventListener('click', function () {
+    state.userChoseFingers = true;
+    setFingers(!state.fingers, state.fingers ? 'Finger drawing off: only your stylus draws.' : 'Finger drawing on.');
+  });
+
+  function cancelCurrent() { current = null; activeId = null; redraw(); }
+
   ink.addEventListener('pointerdown', function (e) {
-    if (e.button !== undefined && e.button > 0) return;
-    ink.setPointerCapture(e.pointerId);
-    current = { tool: state.tool, color: state.color, size: state.size,
-                pressure: e.pointerType === 'pen', points: [point(e)] };
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+
+    if (e.pointerType === 'touch') {
+      touches[e.pointerId] = { x: e.clientX, y: e.clientY, t: Date.now() };
+      var ids = Object.keys(touches);
+      if (ids.length === 2) {
+        // A second finger: this is a gesture, not drawing. Drop any mark the first finger just started.
+        if (current && current.pointerType === 'touch') cancelCurrent();
+        gesture = { start: Date.now(), moved: false };
+        return;
+      }
+      if (ids.length > 2) { gesture = null; return; }
+      if (!state.fingers) return;           // palm rejection: stylus-only mode
+    }
+
+    if (e.pointerType === 'pen' && state.fingers && !state.userChoseFingers) {
+      setFingers(false, 'Stylus detected: your palm and fingers won\'t draw. Tap the hand to change.');
+    }
+    if (activeId !== null) return;          // someone is already drawing
+    activeId = e.pointerId;
+    try { ink.setPointerCapture(e.pointerId); } catch (err) {}
+    var eraserEnd = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32));
+    current = { tool: eraserEnd ? 'eraser' : state.tool, color: state.color, size: state.size,
+                pressure: e.pointerType === 'pen', pointerType: e.pointerType, points: [point(e)] };
     redraw();
   });
+
   ink.addEventListener('pointermove', function (e) {
-    if (!current) return;
-    var events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-    if (current.tool === 'line') { current.points[1] = point(e); }
+    if (e.pointerType === 'touch' && touches[e.pointerId]) {
+      var t = touches[e.pointerId];
+      if (gesture && Math.abs(e.clientX - t.x) + Math.abs(e.clientY - t.y) > 24) gesture.moved = true;
+    }
+    if (!current || e.pointerId !== activeId) return;
+    e.preventDefault();
+    var events = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    if (!events.length) events = [e];
+    if (current.tool === 'line') current.points[1] = point(e);
     else events.forEach(function (ev) { current.points.push(point(ev)); });
     redraw();
   });
-  function finish() {
+
+  function pointerEnd(e) {
+    if (e.pointerType === 'touch') {
+      delete touches[e.pointerId];
+      if (gesture && !Object.keys(touches).length) {
+        var quick = Date.now() - gesture.start < 400;
+        if (quick && !gesture.moved && e.type === 'pointerup') { undo(); say('Undone (two-finger tap).'); }
+        gesture = null;
+      }
+    }
+    if (e.pointerId !== activeId) return;
+    activeId = null;
     if (!current) return;
+    if (e.type === 'pointercancel' && current.pointerType === 'touch') { cancelCurrent(); return; }
     strokes.push(current); current = null; redraw();
   }
-  ink.addEventListener('pointerup', finish);
-  ink.addEventListener('pointercancel', finish);
+  ink.addEventListener('pointerup', pointerEnd);
+  ink.addEventListener('pointercancel', pointerEnd);
+  // Stop iOS from scrolling, zooming or showing the magnifier while drawing.
+  ['touchstart', 'touchmove'].forEach(function (type) {
+    ink.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  ink.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
-  // Toolbar
+  // ── Toolbar ──
   document.querySelectorAll('#sketch-dialog [data-group]').forEach(function (group) {
     group.addEventListener('click', function (e) {
       var btn = e.target.closest('button'); if (!btn) return;
@@ -208,10 +324,8 @@ Needs `log_date`. Opened by any element with id="open-sketch".
       if (btn.dataset.size) state.size = Number(btn.dataset.size);
     });
   });
-  function pickTool(name) {
-    var btn = dialog.querySelector('[data-tool="' + name + '"]'); if (btn) btn.click();
-  }
-  function undo() { strokes.pop(); redraw(); }
+  function pickTool(name) { var btn = dialog.querySelector('[data-tool="' + name + '"]'); if (btn) btn.click(); }
+  function undo() { if (strokes.length) { strokes.pop(); redraw(); } }
   document.getElementById('sketch-undo').addEventListener('click', undo);
   document.getElementById('sketch-clear').addEventListener('click', function () {
     if (strokes.length && confirm('Clear the whole drawing?')) { strokes = []; redraw(); }
@@ -227,26 +341,41 @@ Needs `log_date`. Opened by any element with id="open-sketch".
     if (!e.ctrlKey && !e.metaKey && keys[e.key.toLowerCase()]) pickTool(keys[e.key.toLowerCase()]);
   });
 
-  // Open / close
-  function close() {
-    if (strokes.length && !confirm('Close without saving your drawing?')) return;
-    strokes = []; current = null; dialog.close();
+  // ── Open / close ──
+  var savedOverflow = '';
+  function lockPage(lock) {
+    if (lock) { savedOverflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; }
+    else document.documentElement.style.overflow = savedOverflow;
   }
-  opener.addEventListener('click', function () { dialog.showModal(); sizeCanvases(); });
-  document.getElementById('sketch-close').addEventListener('click', close);
-  document.getElementById('sketch-cancel').addEventListener('click', close);
-  dialog.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
-  window.addEventListener('resize', function () { if (dialog.open && !strokes.length) sizeCanvases(); });
+  function close(force) {
+    if (!force && strokes.length && !confirm('Close without saving your drawing?')) return;
+    strokes = []; current = null; activeId = null; touches = {}; gesture = null;
+    lockPage(false); dialog.close(); opener.focus();
+  }
+  opener.addEventListener('click', function () {
+    dialog.showModal(); lockPage(true); say('');
+    // Start with finger drawing on for touch-only devices; a stylus switches it off by itself.
+    if (!state.userChoseFingers) setFingers(true);
+    requestAnimationFrame(chooseShape);
+  });
+  document.getElementById('sketch-close').addEventListener('click', function () { close(false); });
+  document.getElementById('sketch-cancel').addEventListener('click', function () { close(false); });
+  dialog.addEventListener('cancel', function (e) { e.preventDefault(); close(false); });
+  window.addEventListener('resize', function () {
+    if (!dialog.open) return;
+    if (!strokes.length && !current) chooseShape(); else fit();
+  });
 
-  // Save: flatten paper + ink into one PNG and send it.
+  // ── Save: flatten paper + ink into one PNG and send it ──
   document.getElementById('sketch-form').addEventListener('submit', function (e) {
-    if (!strokes.length) { e.preventDefault(); alert('Draw something first.'); return; }
+    if (!strokes.length) { e.preventDefault(); say('Draw something first.'); return; }
     var out = document.createElement('canvas'); out.width = W; out.height = H;
     var o = out.getContext('2d');
     drawPaper(o);
     o.drawImage(ink, 0, 0);
     document.getElementById('sketch-data').value = out.toDataURL('image/png');
-    strokes = [];  // don't warn on the page unload that follows
+    strokes = [];
+    lockPage(false);
   });
 })();
 </script>

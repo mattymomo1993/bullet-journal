@@ -58,6 +58,7 @@
   }
   .tick[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); }
   .tick:hover { transform: none; border-color: var(--accent); }
+  @media (pointer: coarse) { .tick { width: 36px; height: 36px; } .habit-list li { padding: 4px 0; } }
   @media (max-width: 820px) { .boxes { grid-template-columns: 1fr; } .polaroid { width: 46%; } .scrapbook { gap: 26px 4%; } }
 {% endblock %}
 
@@ -119,7 +120,7 @@
   <h2 class="section-title" id="scrap-title">Scrapbook <small>photos &amp; drawings</small></h2>
   <div class="scrapbook-tools">
     <label class="btn-ink" for="photo-input" id="photo-label">&#128247; Add a photo</label>
-    <button type="button" class="btn-ink" id="open-sketch">&#9998; Draw or sketch a chart</button>
+    <button type="button" class="btn-ink" id="open-sketch">&#9998; Draw, handwrite or chart</button>
   </div>
   <form class="photo-form" id="photo-form" method="post" action="{% url 'photo_add' %}" enctype="multipart/form-data">
     {% csrf_token %}
